@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JP Pharmacy</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f8f6;--card:#fff;--ink:#12302a;--line:#c9ddd6;--green:#0a7a5a;--on:#fff;--warn:#b3401e;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1c19;--card:#172824;--ink:#e4f1ed;--line:#2e4a43;--green:#4cc49c;--on:#06251b;--warn:#ff9b7a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1c19;--card:#172824;--ink:#e4f1ed;--line:#2e4a43;--green:#4cc49c;--on:#06251b;--warn:#ff9b7a;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Hind,system-ui,sans-serif}
+header{background:var(--green);color:var(--on);padding:24px 16px}header div,main{max-width:860px;margin:auto}
+h1{margin:0;font-size:2.2rem}h1 span{display:inline-block;border:3px solid;border-radius:8px;width:44px;text-align:center;margin-right:12px}
+main{padding:16px}nav{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-weight:500;padding:8px 16px;border:1px solid var(--green);border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer}
+button.on{background:var(--green);color:var(--on)}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:16px}
+input,textarea,select{font:inherit;width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0;align-items:end}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+.low{color:var(--warn);font-weight:700}[hidden]{display:none}
+@media print{header,nav,.noprint{display:none}}
+</style></head><body>
+<header><div><h1><span>+</span>JP Pharmacy</h1><p>Billing, stock and staff attendance</p></div></header>
+<main>
+<nav><button data-t="bill">Billing</button><button data-t="stock">Product count</button><button data-t="att">Attendance</button></nav>
+
+<section id="bill">
+<h2>New bill</h2>
+<label>Pharmacy address<textarea id="shop" placeholder="Type your shop address, phone and licence number"></textarea></label>
+<div class="row"><label>Customer name<input id="cust"></label><label>Billing address<input id="addr"></label></div>
+<div class="row noprint"><label>Product<select id="pick"></select></label><label>Quantity<input id="qty" type="number" min="1" value="1"></label><button id="add">Add to bill</button></div>
+<div class="scroll"><table id="items"></table></div>
+<h3 id="total"></h3><p id="msg" class="low" role="status"></p>
+<button class="noprint" id="clear">Start new bill</button>
+</section>
+
+<section id="stock">
+<h2 id="count"></h2>
+<div class="row"><label>Product name<input id="pn"></label><label>Price (₹)<input id="pp" type="number" min="0" step="0.01"></label><label>Units in stock<input id="pq" type="number" min="0"></label><button id="save">Save product</button></div>
+<div class="scroll"><table id="prods"></table></div>
+</section>
+
+<section id="att">
+<h2>Attendance</h2>
+<div class="row"><label>Date<input type="date" id="day"></label><label>New staff name<input id="sn"></label><button id="addS">Add staff</button></div>
+<h3 id="sum"></h3><div class="scroll"><table id="staff"></table></div>
+</section>
+</main>
+<script>
+const $=i=>document.getElementById(i),KEY='jp-pharmacy';
+let d={shop:'',products:[],staff:['Sample staff 1','Sample staff 2'],att:{}},bill=[];
+try{d=JSON.parse(localStorage.getItem(KEY))||d}catch(e){}
+// name, sample price, sample stock
+if(!d.meds){[['Paracetamol 500 mg tablets (strip)',20,100],['Ibuprofen 400 mg tablets (strip)',25,60],['Cetirizine 10 mg tablets (strip)',18,80],['Levocetirizine 5 mg tablets (strip)',30,50],['Amoxicillin 500 mg capsules (strip)',75,40],['Azithromycin 500 mg tablets (strip)',70,30],['Pantoprazole 40 mg tablets (strip)',95,60],['Omeprazole 20 mg capsules (strip)',45,50],['Domperidone 10 mg tablets (strip)',28,40],['Ondansetron 4 mg tablets (strip)',50,35],['Metformin 500 mg tablets (strip)',22,90],['Glimepiride 2 mg tablets (strip)',55,40],['Amlodipine 5 mg tablets (strip)',30,70],['Telmisartan 40 mg tablets (strip)',65,60],['Atorvastatin 10 mg tablets (strip)',60,50],['ORS sachet',22,120],['Zinc 20 mg tablets (strip)',20,45],['Vitamin C 500 mg chewable tablets (strip)',25,75],['Calcium with vitamin D3 tablets (strip)',90,40],['Cough syrup 100 ml',85,8]].forEach(([n,p,q])=>{if(!d.products.some(x=>x.n==n))d.products.push({n,p,q})});d.products=d.products.filter(x=>!x.n.startsWith('Sample:'));d.meds=1;try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const table=(id,head,rows)=>$(id).innerHTML='<tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('');
+function draw(){
+ $('pick').innerHTML=d.products.map((x,i)=>`<option value="${i}">${esc(x.n)} (${x.q} left)</option>`).join('');
+ table('items',['Product','Qty','Price','Amount'],bill.map(b=>[esc(b.n),b.q,'₹'+b.p.toFixed(2),'₹'+(b.p*b.q).toFixed(2)]));
+ $('total').textContent='Total: ₹'+bill.reduce((s,b)=>s+b.p*b.q,0).toFixed(2);
+ $('count').textContent=d.products.length+' products, '+d.products.reduce((s,x)=>s+x.q,0)+' units in stock';
+ table('prods',['Product','Price','Units',''],d.products.map((x,i)=>[esc(x.n),'₹'+x.p.toFixed(2),x.q<10?`<span class="low">${x.q} (low)</span>`:x.q,`<button data-del="${i}">Remove</button>`]));
+ const a=d.att[$('day').value]||{};
+ table('staff',['Staff','Status',''],d.staff.map((s,i)=>[esc(s),a[s]||'Not marked',`<button data-n="${i}" data-v="Present">Present</button> <button data-n="${i}" data-v="Absent">Absent</button>`]));
+ const v=d.staff.map(s=>a[s]);
+ $('sum').textContent=`${v.filter(x=>x=='Present').length} present, ${v.filter(x=>x=='Absent').length} absent, ${v.filter(x=>!x).length} not marked`;
+}
+function tab(t){for(const s of document.querySelectorAll('section'))s.hidden=s.id!=t;for(const b of document.querySelectorAll('nav button'))b.className=b.dataset.t==t?'on':''}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const k=b.dataset;
+ if(k.t)tab(k.t);
+ if(b.id=='add'){const x=d.products[$('pick').value],q=+$('qty').value;
+  if(!x||!Number.isInteger(q)||q<1||q>x.q){$('msg').textContent='Enter a whole quantity within the stock left.';return}
+  $('msg').textContent='';x.q-=q;bill.push({n:x.n,p:x.p,q})}
+ if(b.id=='clear'){bill=[];$('cust').value=$('addr').value=''}
+ if(b.id=='save'){const n=$('pn').value.trim(),p=+$('pp').value,q=+$('pq').value;if(!n||p<0||q<0)return;
+  const x=d.products.find(y=>y.n==n);x?Object.assign(x,{p,q}):d.products.push({n,p,q});$('pn').value=$('pp').value=$('pq').value=''}
+ if(k.del)d.products.splice(k.del,1);
+ if(b.id=='addS'){const n=$('sn').value.trim();if(n&&!d.staff.includes(n))d.staff.push(n);$('sn').value=''}
+ if(k.n)(d.att[$('day').value]??={})[d.staff[k.n]]=k.v;
+ save();draw();
+});
+$('shop').value=d.shop;$('shop').oninput=e=>{d.shop=e.target.value;save()};
+$('day').value=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);$('day').onchange=draw;
+tab('bill');draw();
+</script>
+</body></html>
